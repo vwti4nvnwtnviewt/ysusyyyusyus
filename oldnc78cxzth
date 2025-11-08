@@ -1,0 +1,109 @@
+local config = {
+    groupIds = {693335996},
+    joinSoundId = "rbxassetid://9118823102",
+    leaveSoundId = "rbxassetid://12222005",
+    notificationDuration = 15,
+    toggleKey = Enum.KeyCode.F4
+}
+
+local StarterGui = game:GetService("StarterGui")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
+
+local joinSound = Instance.new("Sound")
+joinSound.SoundId = config.joinSoundId
+joinSound.Volume = 1
+joinSound.Parent = SoundService
+
+local leaveSound = Instance.new("Sound")
+leaveSound.SoundId = config.leaveSoundId
+leaveSound.Volume = 1
+leaveSound.Parent = SoundService
+
+local function getHeadshot(userId)
+    local content, _ = Players:GetUserThumbnailAsync(
+        userId,
+        Enum.ThumbnailType.HeadShot,
+        Enum.ThumbnailSize.Size420x420
+    )
+    return content
+end
+
+local function isInConfiguredGroup(player)
+    for _, groupId in ipairs(config.groupIds) do
+        local success, result = pcall(function()
+            return player:IsInGroup(groupId)
+        end)
+        if success and result then
+            return true
+        end
+    end
+    return false
+end
+
+local function sendNoti(player, action)
+    local headShot = getHeadshot(player.UserId)
+    StarterGui:SetCore("SendNotification", {
+        Title = player.DisplayName,
+        Text = string.format("%s has %s the server", player.Name, action),
+        Icon = headShot or "rbxassetid://15059364356",
+        Duration = config.notificationDuration
+    })
+end
+
+local staffCount = 0
+
+local function updateStaffCount()
+    staffCount = 0
+    for _, plr in pairs(Players:GetPlayers()) do
+        if isInConfiguredGroup(plr) then
+            staffCount = staffCount + 1
+        end
+    end
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == config.toggleKey then
+        updateStaffCount()
+        StarterGui:SetCore("SendNotification", {
+            Title = "Staff Count",
+            Text = "Currently " .. staffCount .. " staff in server",
+            Duration = 5
+        })
+    end
+end)
+
+local function main()
+    for _, plr in pairs(Players:GetPlayers()) do
+        if isInConfiguredGroup(plr) then
+            sendNoti(plr, "already in")
+        end
+    end
+    updateStaffCount()
+
+    Players.PlayerAdded:Connect(function(plr)
+        if isInConfiguredGroup(plr) then
+            sendNoti(plr, "joined")
+            joinSound:Play()
+            staffCount = staffCount + 1
+        end
+    end)
+
+    Players.PlayerRemoving:Connect(function(plr)
+        if isInConfiguredGroup(plr) then
+            sendNoti(plr, "left")
+            leaveSound:Play()
+            staffCount = staffCount - 1
+        end
+    end)
+
+    StarterGui:SetCore("SendNotification", {
+        Title = "Staff Alert",
+        Text = "Staff Alert started",
+        Duration = 5
+    })
+end
+
+main()
